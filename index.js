@@ -297,11 +297,17 @@ function upsertRecords(records, accounts, sampledAtMs) {
 function buildDashboard(accounts, sources, ledger, now) {
   const today = dayKey(now);
 
+  /**
+   * 两位小数归一：上游返回的余额带浮点噪声（如 1988.8899999999999），
+   * 在这里统一收敛，接口层与应用层拿到的都是干净数值。
+   */
+  const round2 = (value) => Math.round((Number(value) || 0) * 100) / 100;
+
   /** 统一成「今日所得 + 是否已签到」的固定口径，不再做任何余额推算。 */
   const enriched = accounts.map((entry) => {
-    const balance = Number(entry.balance) || 0;
+    const balance = round2(entry.balance);
     const checkedIn = Boolean(entry.checkedIn);
-    const credit = Number(entry.credit) || 0;
+    const credit = round2(entry.credit);
 
     return {
       ...entry,
@@ -320,7 +326,7 @@ function buildDashboard(accounts, sources, ledger, now) {
    * 现在卡片有准确值，流水也该跟着更新 —— 只在内存里改，不回写磁盘。
    */
   const enrichedById = new Map(enriched.map((a) => [a.id, a]));
-  const records = ledger.records.map((item) => {
+  let records = ledger.records.map((item) => {
     if (item.day !== today) return item;
     const account = enrichedById.get(item.accountId);
     if (account === undefined || account.todayCredit <= 0) return item;
@@ -333,8 +339,16 @@ function buildDashboard(accounts, sources, ledger, now) {
     };
   });
 
+  // 历史余额同样带上游浮点噪声（如 1988.8899999999999），出接口前统一收敛到两位小数。
+  records = records.map((item) => ({
+    ...item,
+    credit: round2(item.credit),
+    balance: round2(item.balance),
+  }));
+
   const todayRecords = records.filter((item) => item.day === today);
-  const todayCredit = Math.round(todayRecords.reduce((sum, item) => sum + (Number(item.credit) || 0), 0));
+  // 积分按两位小数累加，避免浮点累加噪声（round2 已在 buildDashboard 顶部定义）。
+  const todayCredit = round2(todayRecords.reduce((sum, item) => sum + (Number(item.credit) || 0), 0));
 
   /** 各平台自动签到的最近一次运行信息：取 lastRunAtMs 最大的那个。 */
   const run = sources.reduce(
@@ -350,8 +364,8 @@ function buildDashboard(accounts, sources, ledger, now) {
     lastSampleAtMs: ledger.lastSampleAtMs,
     accounts: enriched,
     totals: {
-      // 余额可能是小数（上游按倍率折算），显示时保留两位，不做取整以免掩盖真实数值。
-      balance: Math.round(enriched.reduce((s, a) => s + a.balance, 0) * 100) / 100,
+      // 余额可能是小数（上游按倍率折算），统一保留两位，避免浮点累加噪声进到界面。
+      balance: round2(enriched.reduce((s, a) => s + a.balance, 0)),
       /** 今日获得的积分：直接累加各账号的准确值，不做任何推算。 */
       todayCredit,
       /** 保留字段（前端历史用法），当前恒为 false。 */
@@ -373,7 +387,18 @@ function buildDashboard(accounts, sources, ledger, now) {
       failed: Number(run.failed) || 0,
     },
     /** 各平台的独立状态，前端需要时就地展开。 */
-    platforms: sources,
+    platforms: sources.map((s) => ({
+      ...s,
+      // 上游原样透传的账号数值同样带浮点噪声，出接口前统一收敛。
+      accounts: Array.isArray(s && s.accounts)
+        ? s.accounts.map((a) => ({
+            ...a,
+            balance: round2(a && a.balance),
+            credit: round2(a && a.credit),
+            todayCredit: round2(a && a.todayCredit),
+          }))
+        : [],
+    })),
     records: records.slice(0, 200),
     upstreamError: null,
     /**

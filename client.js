@@ -151,6 +151,27 @@ window.__ModuleLoader__.load({
 
     const fmtDay = (day) => String(day || '').slice(5);
 
+    /**
+     * 数字格式化：积分金额统一最多两位小数，去掉浮点误差产生的尾随噪声。
+     * 1988.8899999999999 → "1988.89"；100 → "100"；0.5 → "0.5"
+     */
+    const fmtNum = (value, decimals = 2) => {
+      const num = Number(value);
+      if (!Number.isFinite(num)) return '0';
+      // 先按固定位数四舍五入再转数字，抹掉 1988.8899999999999 这类二进制表示误差。
+      const rounded = Number(num.toFixed(decimals));
+      return String(rounded);
+    };
+
+    /** 带正号的版本，用于「今日获得」这类展示。 */
+    const fmtSigned = (value, decimals = 2) => {
+      const num = Number(value);
+      const text = fmtNum(Math.abs(num), decimals);
+      if (num > 0) return `+${text}`;
+      if (num < 0) return `-${text}`;
+      return text;
+    };
+
     /** 侧边栏行与折叠态共用的图标。 */
     function SidebarIcon(props) {
       const size = (props && props.size) || 16;
@@ -256,14 +277,14 @@ window.__ModuleLoader__.load({
         h(
           'div',
           { style: { display: 'flex', alignItems: 'baseline', gap: 6 } },
-          h('span', { style: { fontSize: 30, fontWeight: 700, color: C.labelPrimary, letterSpacing: '-0.5px' } }, String(a.balance)),
+          h('span', { style: { fontSize: 30, fontWeight: 700, color: C.labelPrimary, letterSpacing: '-0.5px' } }, fmtNum(a.balance)),
           h('span', { style: { fontSize: 12, color: C.labelTertiary } }, t('account.creditUnit')),
         ),
         h(
           'div',
           { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 2 } },
           h('span', { style: { fontSize: 12, color: C.labelSecondary } }, t('account.todayClaim')),
-          h(StatusPill, { ok: a.checkedIn, text: a.checkedIn ? (a.todayCredit > 0 ? `+${a.todayCredit}` : t('account.claimed')) : t('account.notClaimed') }),
+          h(StatusPill, { ok: a.checkedIn, text: a.checkedIn ? (a.todayCredit > 0 ? fmtSigned(a.todayCredit) : t('account.claimed')) : t('account.notClaimed') }),
         ),
         h(
           'div',
@@ -271,11 +292,11 @@ window.__ModuleLoader__.load({
           a.checkedIn
             ? a.todayCredit > 0
               ? a.streakDays
-                ? t('account.gainedStreak', { credit: a.todayCredit, days: a.streakDays })
-                : t('account.gained', { credit: a.todayCredit })
+                ? t('account.gainedStreak', { credit: fmtNum(a.todayCredit), days: a.streakDays })
+                : t('account.gained', { credit: fmtNum(a.todayCredit) })
               : t('account.claimedNoAmount')
             : a.claimable
-              ? t('account.claimable', { credit: a.perDayCredit || 0 })
+              ? t('account.claimable', { credit: fmtNum(a.perDayCredit || 0) })
               : t('account.noActivity'),
         ),
       );
@@ -287,10 +308,10 @@ window.__ModuleLoader__.load({
       const items = [
         {
           label: t('summary.todayCredit'),
-          value: `+${d.totals.todayCredit}`,
+          value: fmtSigned(d.totals.todayCredit),
           sub: t('summary.checkedAccounts', { done: d.totals.checkedInCount, total: d.totals.accountCount }),
         },
-        { label: t('summary.balance'), value: String(d.totals.balance), sub: t('summary.balanceSub') },
+        { label: t('summary.balance'), value: fmtNum(d.totals.balance), sub: t('summary.balanceSub') },
         {
           label: t('summary.nextRun'),
           value: (d.automation.checkinHours || []).join(' / ') || '—',
@@ -367,10 +388,10 @@ window.__ModuleLoader__.load({
                   }),
                 ),
                 cell(
-                  r.credit > 0 ? `+${r.credit}` : r.creditKnown === false ? t('history.creditUnknown') : '—',
+                  r.credit > 0 ? fmtSigned(r.credit) : r.creditKnown === false ? t('history.creditUnknown') : '—',
                   { color: r.credit > 0 ? C.labelSuccess : C.labelTertiary },
                 ),
-                cell(String(r.balance)),
+                cell(fmtNum(r.balance)),
                 cell(r.message, { color: C.labelTertiary }),
               ),
             ),
