@@ -1,4 +1,4 @@
-﻿/**
+/**
  * 每日签到仪表盘 —— Host 半区。
  *
  * 这样做是因为 DSH 的插件市场里已经装了 `dsh-connect-workbuddy-models`，
