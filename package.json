@@ -5,10 +5,10 @@
   "type": "module",
   "description": "每日签到仪表盘：聚合 WorkBuddy 多账号签到状态、积分与签到流水，提供左侧导航入口与可视化页面。",
   "dependencies": {
-    "dsh-connect-workbuddy-models": "^0.1.4"
+    "dsh-connect-workbuddy-models": "^0.1.5"
   },
   "peerDependencies": {
-    "dsh-connect-workbuddy-models": "^0.1.4"
+    "dsh-connect-workbuddy-models": "^0.1.5"
   },
   "peerDependenciesMeta": {
     "dsh-connect-workbuddy-models": {

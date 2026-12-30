@@ -1,4 +1,4 @@
-/**
+﻿/**
  * 每日签到仪表盘 —— Host 半区。
  *
  * 这样做是因为 DSH 的插件市场里已经装了 `dsh-connect-workbuddy-models`，
@@ -658,7 +658,7 @@ export function apply(ctx, config = {}) {
     const disposers = [];
     for (const p of [DASHBOARD_PATH, CHECKIN_PATH]) {
       try {
-        const dispose = server.register({ path: p, kind: 'exact', handler });
+        const dispose = server.register({ path: p, kind: 'exact', handler, auth: 'anonymous' });
         if (typeof dispose === 'function') disposers.push(dispose);
       } catch (error) {
         console.warn(`[${PLUGIN_ID}] 注册路由 ${p} 失败:`, error && error.message ? error.message : error);
